@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendSync — Student Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* --- Global Styles --- */
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --ink:#10100e;--ink2:#44443c;--ink3:#9b9b8a;
+            --paper:#f6f5f0;--card:#fff;
+            --blue:#2563eb;--blue-l:#eff6ff;
+            --border:#e5e4dc;--r:16px;
+        }
+        body{font-family:'DM Sans',sans-serif;background:var(--paper);min-height:100vh;padding:40px 20px;display:flex;flex-direction:column;align-items:center;color:var(--ink)}
+        .bg{position:fixed;inset:0;z-index:0;background-image:radial-gradient(circle,#c8c7be 1px,transparent 1px);background-size:28px 28px;opacity:.5}
+        
+        .wrap{position:relative;z-index:1;width:100%;max-width:800px;animation:up .4s ease-out}
+        
+        /* Header & Profile */
+        .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}
+        .profile{display:flex;align-items:center;gap:16px}
+        .avatar{width:56px;height:56px;background:var(--ink);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne';font-weight:800;font-size:22px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.1)}
+        .user-info h1{font-family:'Syne';font-size:22px;letter-spacing:-0.5px}
+        .user-info p{font-size:13px;color:var(--ink3);font-weight:500}
+
+        /* Attendance Card */
+        .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:24px;box-shadow:0 10px 30px rgba(0,0,0,0.04); margin-bottom: 25px;}
+        .card-title{font-family:'Syne';font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:1px; margin-bottom: 20px;}
+        
+        /* Summary Table Styles */
+        .summary-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        .summary-table th { background: #e5e4dc; padding: 10px; border: 1px solid #ccc; text-align: left; font-family: 'Syne'; font-size: 11px; }
+        .summary-table td { padding: 10px; border: 1px solid #ccc; font-weight: 500; }
+        .total-row { background: #f0f0f0; font-weight: 800; }
+
+        /* Status Badges */
+        .badge{padding:6px 12px;border-radius:8px;font-size:11px;font-weight:700;display:inline-block; text-transform: uppercase;}
+        .status-p{background:#dcfce7;color:#15803d;border:1px solid #bbf7d0}
+        .status-a{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca}
+
+        .input-field { width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 9px; outline: none; margin-top: 5px; font-family: inherit;}
+        .session-box { background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #e5e4dc; margin-top: 15px; }
+        .day-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+        
+        .logout-btn{background:none;border:none;color:var(--ink3);font-weight:600;font-size:13px;cursor:pointer;transition:0.2s}
+        .logout-btn:hover{color:var(--ink)}
+
+        @keyframes up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+    </style>
+</head>
+<body>
+    <div class="bg"></div>
+
+    <div class="wrap">
+        <header class="header">
+            <div class="profile">
+                <div class="avatar" id="avatar">?</div>
+                <div class="user-info">
+                    <h1 id="userName">Loading...</h1>
+                    <p id="userRoll">Roll No: --</p>
+                </div>
+            </div>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </header>
+
+        <div class="card" style="text-align: center;">
+            <div class="card-title">Overall Attendance</div>
+            <div style="font-size: 42px; font-family: 'Syne'; font-weight: 800; color: var(--blue);" id="attendancePercentage">--%</div>
+            <div style="width: 100%; background: #eee; height: 10px; border-radius: 5px; margin: 20px 0; overflow: hidden;">
+                <div id="attendanceBar" style="width: 0%; height: 100%; background: var(--blue); transition: 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);"></div>
+            </div>
+            <p id="attendanceStats" style="font-size: 13px; color: var(--ink3); font-weight: 500;">Calculating your progress...</p>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Daily Attendance Check</div>
+            <div class="field">
+                <label style="font-size: 12px; font-weight: 600; color: var(--ink2);">Select Date</label>
+                <input type="date" id="studentViewDate" class="input-field" onchange="fetchDailyAttendance()">
+            </div>
+
+            <div id="dailyStatusContainer" class="session-box">
+                <p style="font-size: 11px; color: #9b9b8a; text-transform: uppercase; margin-bottom:10px; letter-spacing: 0.5px; font-weight: 700;">Status for Selected Date</p>
+                <div id="dailyList">
+                    <p style="color:#9b9b8a; font-size:14px;">Select a date to view marked subjects.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Subject-wise Summary</div>
+            <div style="overflow-x: auto;">
+                <table class="summary-table">
+                    <thead>
+                        <tr>
+                            <th>Sl.No.</th>
+                            <th>Subject</th>
+                            <th>Held</th>
+                            <th>Attend</th>
+                            <th>%</th>
+                        </tr>
+                    </thead>
+                    <tbody id="summaryTableBody">
+                        </tbody>
+                    <tfoot>
+                        <tr class="total-row">
+                            <td colspan="2" style="text-align: center;">TOTAL</td>
+                            <td id="totalHeld">0</td>
+                            <td id="totalAttend">0</td>
+                            <td id="totalPer">0.00</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const IP = '192.168.1.6'; 
+        const studentId = localStorage.getItem('as_userId');
+        const studentName = localStorage.getItem('as_userName');
+
+        // VBIT S-116 Timetable
+        const timetable = {
+            "MON": ["RTRP", "RTRP", "RTRP", "SE", "OS", "VAP", "VAP"],
+            "TUE": ["DBMS", "DM", "SE", "BEFA", "DBMS Lab", "DBMS Lab", "DBMS Lab"],
+            "WED": ["DBMS", "BEFA", "OS", "SE", "DM", "VAP", "VAP"],
+            "THU": ["OS", "DBMS", "BEFA", "DM", "BEFA", "SE", "Library"],
+            "FRI": ["NodeJS Lab", "NodeJS Lab", "NodeJS Lab", "BEFA", "DBMS", "OS", "DM"],
+            "SAT": ["DM", "DBMS", "OS", "SE", "OS Lab", "OS Lab", "OS Lab"]
+        };
+
+        if (!studentId) {
+            window.location.href = 'index.html';
+        } else {
+            document.getElementById('userName').textContent = studentName;
+            document.getElementById('userRoll').textContent = `Roll No: ${studentId}`;
+            document.getElementById('avatar').textContent = studentName.charAt(0).toUpperCase();
+            document.getElementById('studentViewDate').valueAsDate = new Date();
+            
+            // Initial Data Load
+            fetchDailyAttendance();
+            fetchSubjectSummary();
+        }
+
+        // --- 1. DAILY SCHEDULE LOGIC ---
+        async function fetchDailyAttendance() {
+            const selectedDate = document.getElementById('studentViewDate').value;
+            const listDiv = document.getElementById('dailyList');
+            if (!selectedDate) return;
+
+            const day = new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+            const daySchedule = timetable[day] || [];
+
+            try {
+                const res = await fetch(`http://${IP}:3000/student-daily?studentId=${studentId}&date=${selectedDate}`);
+                const presentRecords = await res.json();
+
+                if (daySchedule.length === 0) {
+                    listDiv.innerHTML = `<p style="color:var(--ink3); text-align:center; padding:20px;">No scheduled classes.</p>`;
+                    return;
+                }
+
+                listDiv.innerHTML = daySchedule.map((subject, index) => {
+                    const currentPeriod = index + 1;
+                    const isPresent = presentRecords.some(r => r.period == currentPeriod);
+                    return `
+                        <div class="day-row">
+                            <div>
+                                <div style="font-weight:700; color:${isPresent ? '#10100e' : '#9b9b8a'};">${subject}</div>
+                                <div style="font-size:11px; color:var(--ink3);">Period ${currentPeriod}</div>
+                            </div>
+                            <span class="badge ${isPresent ? 'status-p' : 'status-a'}">${isPresent ? '● Present' : '○ Absent'}</span>
+                        </div>`;
+                }).join('');
+            } catch (err) {
+                listDiv.innerHTML = `<p style="color:red;">Connection error.</p>`;
+            }
+        }
+
+        // --- 2. SUBJECT-WISE SUMMARY & OVERALL CALCULATION ---
+        async function fetchSubjectSummary() {
+    const studentId = localStorage.getItem('as_userId');
+
+    // 1. Your Exact Fixed Held Values
+    const fixedHeld = {
+        "DM": 44,
+        "BEFA": 59,
+        "OS": 55,
+        "DBMS": 55,
+        "SE": 56,
+        "OS Lab": 27,
+        "DBMS Lab": 30,
+        "RTRP": 36,
+        "NodeJS Lab": 21,
+        "VAP": 28
+    };
+
+    const subjectList = Object.keys(fixedHeld);
+
+    try {
+        // 2. Fetch Attended records from Database
+        const res = await fetch(`http://${IP}:3000/student-attendance?studentId=${studentId}`);
+        const attendanceData = await res.json();
+
+        // 3. Initialize counters for Attended classes
+        let attendStats = {};
+        subjectList.forEach(sub => attendStats[sub] = 0);
+
+        attendanceData.forEach(rec => {
+            // Match exactly with the keys in fixedHeld
+            if (attendStats.hasOwnProperty(rec.subject)) {
+                attendStats[rec.subject]++;
+            }
+        });
+
+        // 4. Render Table Rows
+        let totalHeld = 0, totalAttend = 0;
+        const tbody = document.getElementById('summaryTableBody');
+        
+        tbody.innerHTML = subjectList.map((sub, i) => {
+            const held = fixedHeld[sub];
+            const attend = attendStats[sub];
+            const per = held > 0 ? ((attend / held) * 100).toFixed(2) : "0.00";
+            
+            totalHeld += held;
+            totalAttend += attend;
+            
+            return `
+                <tr>
+                    <td>${i + 1}</td>
+                    <td>${sub}</td>
+                    <td>${held}</td>
+                    <td>${attend}</td>
+                    <td style="font-weight:bold; color:${per < 75 ? '#dc2626' : '#059669'}">${per}%</td>
+                </tr>`;
+        }).join('');
+
+        // 5. Update Total Summary
+        const overallPer = totalHeld > 0 ? ((totalAttend / totalHeld) * 100).toFixed(1) : 0;
+        document.getElementById('totalHeld').textContent = totalHeld;
+        document.getElementById('totalAttend').textContent = totalAttend;
+        document.getElementById('totalPer').textContent = overallPer + "%";
+        
+        document.getElementById('attendancePercentage').textContent = overallPer + "%";
+        document.getElementById('attendanceBar').style.width = overallPer + "%";
+        document.getElementById('attendanceStats').textContent = `${totalAttend} periods attended out of ${totalHeld} total classes held.`;
+
+        // UI Alert for Low Attendance
+        if (overallPer < 75) {
+            document.getElementById('attendancePercentage').style.color = "#dc2626";
+            document.getElementById('attendanceBar').style.backgroundColor = "#dc2626";
+        } else {
+            document.getElementById('attendancePercentage').style.color = "var(--blue)";
+            document.getElementById('attendanceBar').style.backgroundColor = "var(--blue)";
+        }
+
+    } catch (err) {
+        console.error("Summary error:", err);
+    }
+}
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

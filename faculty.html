@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendSync — Faculty Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="http://192.168.1.6:3000/socket.io/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* --- Styles --- */
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --ink:#10100e;--ink2:#44443c;--ink3:#9b9b8a;
+            --paper:#f6f5f0;--card:#fff;
+            --blue:#2563eb;--amber:#d97706;--amber-d:#b45309;
+            --border:#e5e4dc;--r:14px;
+        }
+        .back-link:hover {
+    color: var(--ink) !important;
+    text-decoration: underline !important;}
+        body{font-family:'DM Sans',sans-serif;background:var(--paper);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:40px 20px;position:relative;overflow-x:hidden}
+        .bg{position:fixed;inset:0;z-index:0;background-image:radial-gradient(circle,#c8c7be 1px,transparent 1px);background-size:28px 28px;opacity:.5}
+        
+        .wrap{position:relative;z-index:1;width:100%;max-width:800px;animation:up .35s ease}
+        .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}
+        .brand-sm{display:flex;align-items:center;gap:12px}
+        .logo-sm{width:40px;height:40px;background:var(--ink);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Syne',sans-serif;font-weight:800;font-size:14px}
+        
+        .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:28px;box-shadow:0 2px 20px rgba(0,0,0,.05);margin-bottom:20px}
+        .card-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--ink);margin-bottom:15px}
+        
+        .filters{display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:15px;margin-bottom:25px}
+        .field label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink2);margin-bottom:6px}
+        select{width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--paper);font-family:'DM Sans',sans-serif;outline:none}
+
+        table{width:100%;border-collapse:collapse;margin-top:10px}
+        th{text-align:left;font-size:12px;text-transform:uppercase;color:var(--ink3);padding:12px;border-bottom:2px solid var(--border)}
+        td{padding:14px 12px;border-bottom:1px solid var(--border);font-size:14px;color:var(--ink)}
+        
+        .status-p{color:#059669;font-weight:700;background:#dcfce7;padding:4px 10px;border-radius:6px;font-size:12px}
+        .status-a{color:#dc2626;font-weight:700;background:#fef2f2;padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer}
+
+        .btn-f{background:var(--amber);color:#fff;border:none;padding:12px 24px;border-radius:9px;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;transition:.2s;width:100%}
+        .btn-f:hover{background:var(--amber-d);transform:translateY(-1px)}
+        .btn-submit{background:var(--ink);color:#fff;margin-top:25px}
+        
+        /* Find this section in your <style> tags */
+        #qrContainer {
+            text-align: center;
+            margin-top: 0;        /* Changed from 20px to 0 */
+            min-height: 0;       /* Changed from 220px to 0 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Add or update this as well to ensure the box is hidden initially */
+        #qrcode {
+            transition: all 0.3s ease; /* Optional: makes the QR appear smoothly */
+        }
+        @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+        input[type="date"] {
+            width: 100%;
+            padding: 10px;
+            border: 1.5px solid var(--border);
+            border-radius: 9px;
+            background: var(--paper);
+            font-family: 'DM Sans', sans-serif;
+            outline: none;
+            color: var(--ink);
+        }
+
+        .session-display {
+            background: #f9f8f3;
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        #detectedSubject {
+            font-family: 'Syne';
+            color: var(--amber);
+            font-size: 18px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg"></div>
+    <div class="wrap">
+        <a href="faculty_hub.html" style="color:var(--ink3); text-decoration:none; font-size:13px; font-weight:600; margin-bottom:20px; display:inline-block;">← Back to Hub</a>
+    <header class="header">
+        </header>
+    <header class="header">
+    <div class="profile" style="display: flex; align-items: center; gap: 16px;">
+        <div class="avatar" id="facAvatar" style="width: 50px; height: 50px; background: var(--ink); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Syne'; font-weight: 800; font-size: 20px; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">?</div>
+        
+        <div class="user-info">
+            <h1 id="facName" style="font-family: 'Syne'; font-size: 20px; letter-spacing: -0.5px; color: var(--ink);">Loading...</h1>
+            <p id="facBranch" style="font-size: 12px; color: var(--ink3); font-weight: 600; text-transform: uppercase; margin-top: 2px;">Faculty Portal</p>
+        </div>
+    </div>
+    <button class="logout-btn" onclick="logout()" style="background:none; border:none; color:var(--ink3); font-weight:600; font-size:13px; cursor:pointer; transition:0.2s;">Logout</button>
+</header>
+
+    <div class="card">
+        <div class="card-title">Session Setup</div>
+        <div class="filters">
+            <div class="field">
+                <label>Year/Sem</label>
+                <select id="year" onchange="syncTimetable()">
+    <option value="2-2">2-2</option>
+    <option value="2-1">2-1</option>
+</select>
+            </div>
+            <div class="field">
+                <label>Section</label>
+                <select id="section" onchange="syncTimetable()">
+    <option value="CSE-C">CSE-C</option>
+    <option value="CSE-B">CSE-B</option>
+</select>
+            </div>
+            <div class="field">
+                <label>Date</label>
+                <input type="date" id="attDate" class="input-field" onchange="syncTimetable()">
+            </div>
+            <div class="field">
+                <label>Period</label>
+                <select id="periodNum" onchange="syncTimetable()">
+                    <option value="1">P1</option><option value="2">P2</option>
+                    <option value="3">P3</option><option value="4">P4</option>
+                    <option value="5">P5</option><option value="6">P6</option>
+                    <option value="7">P7</option>
+                </select>
+            </div>
+        </div>
+        <div class="session-display">
+    <div id="detectedSubject" style="font-family:'Syne'; color:#d97706; font-weight:800;">
+        Loading Timetable...
+    </div>
+</div>
+        <button class="btn-f" style="background:var(--ink)" onclick="fetchStudents()">Load Class List</button>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Live Attendance Tracker</div>
+        <table>
+            <thead><tr><th>Roll No</th><th>Name</th><th>Status</th></tr></thead>
+            <tbody id="studentList"></tbody>
+        </table>
+        
+        <button class="btn-f" style="margin-top:25px" onclick="generateQR()">Generate QR Code</button>
+        <div id="qrContainer" style="display:flex; flex-direction:column; align-items:center;">
+            <div id="qrcode"></div>
+            <p id="qrLabel" style="font-size:12px; margin-top:10px; font-weight:600; color:var(--amber); display:none;"></p>
+        </div>
+
+        <button class="btn-f btn-submit" style="background:var(--ink)" onclick="submitFinal()">Finalize & Submit to MySQL</button>
+    </div>
+</div>
+
+    <script>
+    // Automatically detects if you are on 'localhost' or '192.168.1.6'
+const IP = window.location.hostname; 
+const PORT = '3000';
+
+// Connects socket dynamically to the current host
+const socket = io(`http://${IP}:${PORT}`);
+let presentBuffer = [];
+
+// TIMETABLE DATA
+const timetables = {
+    "2-2": {
+        "CSE-C": {
+            "MON": ["RTRP", "RTRP", "RTRP", "SE", "OS", "VAP", "VAP"],
+            "TUE": ["DBMS", "DM", "SE", "BEFA", "DBMS Lab", "DBMS Lab", "DBMS Lab"],
+            "WED": ["DBMS", "BEFA", "OS", "SE", "DM", "VAP", "VAP"],
+            "THU": ["OS", "DBMS", "BEFA", "DM", "BEFA", "SE", "Library"],
+            "FRI": ["NodeJS Lab", "NodeJS Lab", "NodeJS Lab", "BEFA", "DBMS", "OS", "DM"],
+            "SAT": ["DM", "DBMS", "OS", "SE", "OS Lab", "OS Lab", "OS Lab"]
+        },
+        "CSE-B": {
+            "MON": ["DBMS Lab", "DBMS Lab", "DBMS Lab", "BEFA", "DM", "DBMS", "OS"],
+            "TUE": ["SE", "BEFA", "DM", "DBMS", "OS", "SE", "Library"],
+            "WED": ["DM", "VAP", "VAP", "OS", "NodeJS Lab", "NodeJS Lab", "NodeJS Lab"],
+            "THU": ["DBMS", "BEFA", "OS", "DM", "SE", "VAP", "VAP"],
+            "FRI": ["OS Lab", "OS Lab", "OS Lab", "DBMS", "SE", "BEFA", "DBMS"],
+            "SAT": ["OS", "DM", "SE", "BEFA", "RTRP", "RTRP", "RTRP"]
+        }
+    }
+};
+
+// INITIALIZE
+window.onload = () => {
+    const dateInput = document.getElementById('attDate');
+    if (dateInput) {
+        // Automatically set to today's date
+        dateInput.valueAsDate = new Date();
+        // Immediately detect the subject
+        syncTimetable();
+    }
+    // --- FACULTY PROFILE INITIALIZATION ---
+const facultyName = localStorage.getItem('as_userName') || "Faculty Member";
+
+// Update the UI
+document.getElementById('facName').textContent = facultyName;
+document.getElementById('facAvatar').textContent = facultyName.charAt(0).toUpperCase();
+
+// If you have branch info in localStorage, use it, otherwise default to Department
+const facultyDept = localStorage.getItem('as_userDept') || "Dept. of CSE";
+document.getElementById('facBranch').textContent = facultyDept;
+};
+
+
+function syncTimetable() {
+    // Get values from your UI
+    const yearVal = document.getElementById('year').value;
+    const sectionVal = document.getElementById('section').value;
+    const dateVal = document.getElementById('attDate').value;
+    const periodIdx = parseInt(document.getElementById('periodNum').value) - 1;
+    const displayElement = document.getElementById('detectedSubject');
+
+    if (!dateVal || isNaN(periodIdx)) return;
+
+    // Get the Day Name (e.g., MON)
+    const day = new Date(dateVal).toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+    
+    let subject = "No Session";
+
+    // Safely navigate the nested object
+    if (timetables[yearVal] && timetables[yearVal][sectionVal] && timetables[yearVal][sectionVal][day]) {
+        subject = timetables[yearVal][sectionVal][day][periodIdx] || "Free Period";
+    } else {
+        subject = "Timetable Not Found";
+    }
+
+    // Apply specific styles for Labs, RTRP, or VAP
+    const isLabOrRTRP = /lab|node|rtrp/i.test(subject);
+    const isVAP = /vap/i.test(subject);
+    
+    if (isLabOrRTRP) {
+        displayElement.innerHTML = `<span style="color:#d97706">${subject}</span><br><span style="font-size:12px; color:#059669; background:#dcfce7; padding:2px 8px; border-radius:5px; font-family:'DM Sans';">3-Hour Block Active</span>`;
+    } else if (isVAP) {
+        displayElement.innerHTML = `<span style="color:#d97706">${subject}</span><br><span style="font-size:12px; color:#1d4ed8; background:#dbeafe; padding:2px 8px; border-radius:5px; font-family:'DM Sans';">2-Hour VAP Session</span>`;
+    } else {
+        displayElement.innerHTML = subject;
+    }
+    
+    return subject;
+}
+
+syncTimetable(); // Initial call
+
+async function fetchStudents() {
+    const yr = document.getElementById('year').value;
+    const br = document.getElementById('section').value;
+    const selectedDate = document.getElementById('attDate').value; // Get the date
+    const selectedPeriod = document.getElementById('periodNum').value; // Get the period
+    const tbody = document.getElementById('studentList');
+    
+    presentBuffer = []; 
+    tbody.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
+
+    try {
+        // 1. Fetch the full list of students for this section
+        const res = await fetch(`http://${IP}:3000/get-students?yearSem=${yr}&branch=${br}`);
+        const students = await res.json();
+
+        // 2. Fetch attendance already in DB for this date/period (using our daily route)
+        // Note: We'll update app.js slightly to make this work without a studentId filter
+        const attRes = await fetch(`http://${IP}:3000/section-attendance?date=${selectedDate}&period=${selectedPeriod}`);
+        const markedRecords = await attRes.json();
+
+        // 3. Render the table
+        tbody.innerHTML = students.map(s => {
+            // Check if this student is in the 'Present' records from the DB
+            const isMarked = markedRecords.some(r => r.roll_no === s.roll_no);
+
+            return `
+                <tr>
+                    <td>${s.roll_no}</td>
+                    <td>${s.name}</td>
+                    <td>
+                        <span id="status-${s.roll_no}" 
+                              class="${isMarked ? 'status-p' : 'status-a'}" 
+                              onclick="manualMark('${s.roll_no}')" 
+                              style="cursor:pointer">
+                            ${isMarked ? 'Present' : 'Absent'}
+                        </span>
+                    </td>
+                </tr>`;
+        }).join('');
+            
+    } catch (err) { 
+        console.error(err);
+        tbody.innerHTML = '<tr><td colspan="3" style="color:red">Error connecting to server.</td></tr>';
+    }
+}
+
+
+    function generateQR() {
+    const qrcodeDiv = document.getElementById('qrcode');
+    const container = document.getElementById('qrContainer');
+    const label = document.getElementById('qrLabel');
+
+    // 1. Force a sync to get the latest subject from the selected dropdowns
+    const currentSubject = syncTimetable(); 
+    const currentPeriod = document.getElementById('periodNum').value;
+
+    // 2. Clear old QR and Reset Container
+    qrcodeDiv.innerHTML = ""; 
+    container.style.marginTop = "20px";
+    
+    // This will naturally build the correct link whether you are on localhost or your network IP
+    const scanUrl = `http://${IP}:${PORT}/scan?period=${currentPeriod}&subject=${encodeURIComponent(currentSubject)}`;
+
+    // 4. Generate the New QR
+    new QRCode(qrcodeDiv, {
+        text: scanUrl,
+        width: 180,
+        height: 180,
+        colorDark : "#10100e",
+        colorLight : "#ffffff",
+        correctLevel : QRCode.CorrectLevel.H
+    });
+
+    // 5. Update the Faculty UI Label
+    label.innerText = `SCAN FOR ${currentSubject} (P${currentPeriod})`;
+    label.style.display = "block";
+
+    console.log("New QR Generated for:", scanUrl);
+}
+
+    async function submitFinal() {
+    const p = document.getElementById('periodNum').value;
+    const sub = syncTimetable();
+    const date = document.getElementById('attDate').value;
+
+    if (presentBuffer.length === 0) return alert("No students scanned!");
+
+    try {
+        const res = await fetch(`http://${IP}:3000/bulk-submit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                period: p, 
+                subjectName: sub, 
+                date: date, 
+                students: presentBuffer 
+            })
+        });
+
+        const data = await res.json();
+        
+        if (data.success) {
+            alert(`Attendance for ${sub} has been locked in MySQL.`);
+            
+            // --- UPDATED LOGIC ---
+            // Instead of location.reload(), we just refresh the student list
+            // so the dropdowns and date stay exactly where you set them.
+            fetchStudents(); 
+            
+            // Clear the QR and buffer for the next session
+            document.getElementById('qrcode').innerHTML = "";
+            document.getElementById('qrLabel').style.display = "none";
+            presentBuffer = []; 
+        }
+    } catch (err) { 
+        alert("Submission failed. Check server connection."); 
+    }
+}
+
+// --- DEBUG-READY SOCKET LOGIC ---
+
+// Force a reconnection check
+socket.on('connect', () => {
+    console.log("✅ Dashboard connected to Socket server!");
+});
+
+socket.on('attendanceMarked', (data) => {
+    // Log exactly what is received to the browser console (Cmd+Option+J)
+    console.log("Incoming socket data:", data);
+    
+    if (data && data.rollNo) {
+        updateUI(data.rollNo.trim());
+    }
+});
+
+function manualMark(id) {
+    const el = document.getElementById(`status-${id}`);
+    if (!el) return;
+
+    // Check current state to allow toggling
+    const isCurrentlyAbsent = el.classList.contains('status-a');
+
+    if (isCurrentlyAbsent) {
+        // Change to Present
+        updateUI(id);
+    } else {
+        // Change back to Absent (Manual Correction)
+        el.textContent = 'Absent';
+        el.className = 'status-a';
+        // Remove from the buffer so it's not saved as 'P'
+        presentBuffer = presentBuffer.filter(item => item !== id);
+    }
+}
+
+function updateUI(id) {
+    // We target the specific span ID we created in fetchStudents
+    const el = document.getElementById(`status-${id}`);
+    
+    if (el) {
+        // Add to buffer for MySQL
+        if (!presentBuffer.includes(id)) {
+            presentBuffer.push(id);
+        }
+
+        // Visual Update
+        el.textContent = 'Present';
+        el.className = 'status-p';
+        
+        // Success feedback in console
+        console.log(`UI Updated for ${id}`);
+    } else {
+        // If this logs, the ID from the phone doesn't match the ID in your table
+        console.error(`DOM Error: Could not find element with ID status-${id}`);
+    }
+}
+    function logout() { localStorage.clear(); location.href = 'index.html'; }
+</script>
+</body>
+</html>

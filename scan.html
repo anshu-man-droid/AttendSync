@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendSync — Mark Attendance</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --ink:#10100e;--ink2:#44443c;--paper:#f6f5f0;
+            --blue:#2563eb;--blue-d:#1d4ed8;--border:#e5e4dc;
+            --red:#dc2626;--green:#059669;
+        }
+        body{font-family:'DM Sans',sans-serif;background:var(--paper);display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+        .card{background:#fff;width:100%;max-width:350px;padding:30px;border-radius:18px;border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,0.08);text-align:center}
+        .logo{width:50px;height:50px;background:var(--ink);color:#fff;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;font-family:'Syne';font-weight:800;margin-bottom:20px}
+        h1{font-family:'Syne';font-size:22px;margin-bottom:8px;color:var(--ink)}
+        p{font-size:14px;color:var(--ink2);margin-bottom:25px;line-height:1.5}
+        
+        .info-badge{background:#eff6ff;color:var(--blue);padding:15px;border-radius:10px;font-weight:700;margin-bottom:20px;font-size:13px;border:1px solid #dbeafe;line-height:1.6; text-align: left;}
+        .info-badge.error-state{background:#fef2f2;color:var(--red);border:1px solid #fee2e2}
+        
+        .btn{width:100%;padding:15px;background:var(--blue);color:#fff;border:none;border-radius:12px;font-family:'Syne';font-weight:700;font-size:16px;cursor:pointer;transition:0.2s;margin-bottom:15px}
+        .btn:active{transform: scale(0.98); background: var(--blue-d);}
+        .btn:disabled{background:#cbd5e1;cursor:not-allowed}
+        
+        .login-link{display:block;color:var(--blue);text-decoration:none;font-size:13px;font-weight:600;margin-top:10px}
+
+        #msg{margin-top:20px;font-size:13px;display:none;padding:12px;border-radius:8px;font-weight:500}
+        .success{display:block !important;background:#ecfdf5;color:var(--green);border:1px solid #d1fae5}
+        .err-msg{display:block !important;background:#fef2f2;color:var(--red);border:1px solid #fee2e2}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="logo">AS</div>
+        <h1>Confirm Attendance</h1>
+        <p id="subtext">You are marking attendance for the current session.</p>
+        
+        <div class="info-badge" id="sessionInfo">Validating session...</div>
+
+        <button class="btn" id="markBtn" onclick="submitAttendance()" style="display:none">Mark Me Present</button>
+        
+        <a href="index.html" class="login-link" id="loginRedirect" style="display:none">Go to Login Page →</a>
+        
+        <div id="msg"></div>
+    </div>
+
+    <script>
+    const IP = '192.168.1.6'; 
+    
+    // Function to parse URL and update UI
+    function loadSessionData() {
+        const params = new URLSearchParams(window.location.search);
+        const period = params.get('period');
+        const subject = params.get('subject'); // Added subject capture
+        const studentId = localStorage.getItem('as_userId');
+        const studentName = localStorage.getItem('as_userName');
+
+        const sessionInfo = document.getElementById('sessionInfo');
+        const markBtn = document.getElementById('markBtn');
+        const loginRedirect = document.getElementById('loginRedirect');
+
+        if(!studentId) {
+            sessionInfo.classList.add('error-state');
+            sessionInfo.innerHTML = "⚠️ <strong>Not Logged In</strong><br>Please login to your account first.";
+            loginRedirect.style.display = "block";
+        } else if (!period) {
+            sessionInfo.classList.add('error-state');
+            sessionInfo.innerHTML = "⚠️ <strong>Invalid Session</strong><br>QR code missing data. Ask faculty to re-generate.";
+        } else {
+            // Display both Subject and Period so the student knows exactly what they are marking
+            sessionInfo.innerHTML = `
+                <div style="margin-bottom:4px;"><strong>Student:</strong> ${studentName}</div>
+                <div style="margin-bottom:4px;"><strong>Subject:</strong> ${decodeURIComponent(subject || 'Class')}</div>
+                <div><strong>Period:</strong> ${period}</div>
+            `;
+            markBtn.style.display = "block";
+        }
+    }
+
+    // Run on load
+    loadSessionData();
+
+    async function submitAttendance() {
+        const params = new URLSearchParams(window.location.search);
+        const period = params.get('period');
+        const studentId = localStorage.getItem('as_userId');
+
+        const msg = document.getElementById('msg');
+        const markBtn = document.getElementById('markBtn');
+
+        msg.style.display = "none";
+        markBtn.disabled = true;
+        markBtn.innerText = "Syncing...";
+
+        try {
+            const response = await fetch(`http://${IP}:3000/mark-attendance`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    studentId: studentId, 
+                    period: period 
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                msg.innerText = "✅ Attendance sync initiated!";
+                msg.className = "success";
+                markBtn.style.display = "none";
+                document.getElementById('subtext').innerText = "Request sent to faculty dashboard.";
+            } else {
+                throw new Error("Server error");
+            }
+        } catch (err) {
+            msg.innerText = "❌ Connection failed. Check Hotspot connection.";
+            msg.className = "err-msg";
+            markBtn.disabled = false;
+            markBtn.innerText = "Mark Me Present";
+        }
+    }
+</script>
+</body>
+</html>

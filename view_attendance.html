@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendSync — View Records</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* --- Standardizing with Faculty Dashboard Styles --- */
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --ink:#10100e;--ink2:#44443c;--ink3:#9b9b8a;
+            --paper:#f6f5f0;--card:#fff;
+            --blue:#2563eb;--border:#e5e4dc;--r:14px;
+        }
+        .logout-btn {
+    background: none;
+    border: none;
+    color: var(--ink3);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.logout-btn:hover {
+    color: var(--ink);
+    text-decoration: underline;
+}
+        body{font-family:'DM Sans',sans-serif;background:var(--paper);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:40px 20px;}
+        .bg{position:fixed;inset:0;z-index:0;background-image:radial-gradient(circle,#c8c7be 1px,transparent 1px);background-size:28px 28px;opacity:.5}
+        
+        .wrap{position:relative;z-index:1;width:100%;max-width:800px;animation:up .35s ease}
+        .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}
+        
+        .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:28px;box-shadow:0 2px 20px rgba(0,0,0,.05);margin-bottom:20px}
+        .card-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--ink);margin-bottom:15px;text-transform:uppercase;letter-spacing:1px;}
+        
+        .filters{display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:15px;margin-bottom:25px}
+        .field label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink2);margin-bottom:6px}
+        select{width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--paper);font-family:'DM Sans',sans-serif;outline:none}
+
+        table{width:100%;border-collapse:collapse;margin-top:10px}
+        th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--ink3);padding:12px;border-bottom:2px solid var(--border);letter-spacing:1px;}
+        td{padding:14px 12px;border-bottom:1px solid var(--border);font-size:14px;color:var(--ink);font-weight:500;}
+        
+        .btn-f{background:var(--ink);color:#fff;border:none;padding:12px 24px;border-radius:9px;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;transition:.2s;width:100%}
+        .btn-f:hover{opacity:0.9;transform:translateY(-1px)}
+        
+        .back-btn{color:var(--ink3);text-decoration:none;font-size:13px;font-weight:600;margin-bottom:20px;display:inline-block;}
+        .back-btn:hover{color:var(--ink);}
+        
+
+        @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+    </style>
+</head>
+<body>
+    <div class="bg"></div>
+    <div class="wrap">
+        <a href="faculty_hub.html" class="back-btn">← Back to Hub</a>
+        
+        <div class="header">
+            <h2 style="font-family:'Syne';">Attendance Records</h2>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Select Section</div>
+            <div class="filters">
+                <div class="field">
+                    <label>Year/Sem</label>
+                    <select id="viewYear">
+                        <option value="2-2">2-2</option>
+                        <option value="2-1">2-1</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Section</label>
+                    <select id="viewSection">
+                        <option value="CSE-C">CSE-C</option>
+                        <option value="CSE-B">CSE-B</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn-f" onclick="loadDetailedAttendance()">View Records</button>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Student Reports</div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Roll No</th>
+                            <th>Name</th>
+                            <th style="text-align:right;">Attendance %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportList">
+                        <tr><td colspan="3" style="text-align:center; color:var(--ink3); padding:40px;">Select filters and click "View Records"</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const facultyId = localStorage.getItem('as_userId');
+    if (!facultyId) {
+        window.location.href = 'index.html';
+    }
+        const IP = '192.168.1.6';
+
+        async function loadDetailedAttendance() {
+            const yr = document.getElementById('viewYear').value;
+            const br = document.getElementById('viewSection').value;
+            const tbody = document.getElementById('reportList');
+            
+            // This must match your VBIT fixed held classes (Total sum is 411)
+            const TOTAL_HELD = 411; 
+
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:40px;">Calculating...</td></tr>';
+
+            try {
+                // 1. Fetch the list of students for the selected section
+                const sRes = await fetch(`http://${IP}:3000/get-students?yearSem=${yr}&branch=${br}`);
+                const students = await sRes.json();
+
+                if (students.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:40px;">No students found for this section.</td></tr>';
+                    return;
+                }
+
+                let html = '';
+
+                // 2. For each student, fetch their full attendance history
+                for (let s of students) {
+                    const aRes = await fetch(`http://${IP}:3000/student-attendance?studentId=${s.roll_no}`);
+                    const attendanceData = await aRes.json();
+                    
+                    const attendedCount = attendanceData.length;
+                    const percentage = ((attendedCount / TOTAL_HELD) * 100).toFixed(2);
+
+                    html += `
+                        <tr>
+                            <td>${s.roll_no}</td>
+                            <td>${s.name}</td>
+                            <td style="text-align:right; font-weight:800; color:${percentage < 75 ? '#dc2626' : '#059669'}">
+                                ${percentage}%
+                            </td>
+                        </tr>
+                    `;
+                }
+                tbody.innerHTML = html;
+
+            } catch (err) {
+                console.error("Fetch Error:", err);
+                tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:red; padding:40px;">Failed to load data. Check Server/IP.</td></tr>';
+            }
+        }
+        function logout() {
+        localStorage.clear();
+        window.location.href = 'index.html';
+    }
+    </script>
+</body>
+</html>

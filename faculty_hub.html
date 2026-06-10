@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendSync — Faculty Hub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --ink:#10100e;--ink3:#9b9b8a;--paper:#f6f5f0;--card:#fff;
+            --blue:#2563eb;--amber:#d97706;--border:#e5e4dc;--r:16px;
+        }
+        body{font-family:'DM Sans',sans-serif;background:var(--paper);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:40px 20px;}
+        .bg{position:fixed;inset:0;z-index:0;background-image:radial-gradient(circle,#c8c7be 1px,transparent 1px);background-size:28px 28px;opacity:.5}
+        
+        /* Added an entry animation for consistency with other pages */
+        .wrap{position:relative;z-index:1;width:100%;max-width:600px;animation:up .35s ease}
+        
+        .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:40px}
+        .profile{display:flex;align-items:center;gap:16px}
+        .avatar{width:56px;height:56px;background:var(--ink);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne';font-weight:800;font-size:22px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.1)}
+        
+        /* Logout Button Styles */
+        .logout-btn {
+            background: none;
+            border: none;
+            color: var(--ink3);
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .logout-btn:hover { color: var(--ink); text-decoration: underline; }
+
+        .hub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .hub-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: var(--r);
+            padding: 30px; text-align: center; cursor: pointer; transition: 0.3s;
+            text-decoration: none; color: inherit; box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        }
+        .hub-card:hover { transform: translateY(-5px); border-color: var(--blue); }
+        .hub-card h3 { font-family: 'Syne'; font-size: 18px; margin-bottom: 10px; }
+        .hub-card p { font-size: 13px; color: var(--ink3); line-height: 1.4; }
+        .icon { font-size: 32px; margin-bottom: 15px; display: block; }
+
+        @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+    </style>
+</head>
+<body>
+    <div class="bg"></div>
+    <div class="wrap">
+        <header class="header">
+            <div class="profile">
+                <div class="avatar" id="facAvatar">?</div>
+                <div>
+                    <h1 id="facName" style="font-family:'Syne'; font-size:20px;">Faculty Name</h1>
+                    <p style="font-size:12px; color:var(--ink3); font-weight:700; text-transform:uppercase;">Faculty Portal</p>
+                </div>
+            </div>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </header>
+
+        <div class="hub-grid">
+            <a href="faculty.html" class="hub-card">
+                <span class="icon">📝</span>
+                <h3>Mark Attendance</h3>
+                <p>Start a live session, generate QR codes, and sync real-time data.</p>
+            </a>
+            <a href="view_attendance.html" class="hub-card">
+                <span class="icon">📊</span>
+                <h3>View Attendance</h3>
+                <p>Check overall percentages and detailed student attendance records.</p>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // 1. Session & Identity check
+        const facultyId = localStorage.getItem('as_userId');
+        const name = localStorage.getItem('as_userName');
+
+        // Redirect to login if not authenticated
+        if(!facultyId) {
+            window.location.href = 'index.html';
+        }
+
+        if(name) {
+            document.getElementById('facName').textContent = name;
+            document.getElementById('facAvatar').textContent = name.charAt(0).toUpperCase();
+        }
+
+        // 2. Logout function
+        function logout() {
+            localStorage.clear(); // Clears user ID and Name
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

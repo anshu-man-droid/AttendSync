@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendSync — Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* --- Styles --- */
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --ink:#10100e;--ink2:#44443c;--ink3:#9b9b8a;
+            --paper:#f6f5f0;--card:#fff;
+            --blue:#2563eb;--blue-d:#1d4ed8;--blue-l:#dbeafe;
+            --amber:#d97706;--amber-d:#b45309;
+            --border:#e5e4dc;--r:14px;
+        }
+        body{font-family:'DM Sans',sans-serif;background:var(--paper);min-height:100vh;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+        .bg{position:fixed;inset:0;z-index:0;background-image:radial-gradient(circle,#c8c7be 1px,transparent 1px);background-size:28px 28px;opacity:.5}
+        .orb{position:fixed;border-radius:50%;filter:blur(100px);opacity:.12;z-index:0}
+        .orb1{width:600px;height:600px;background:var(--blue);top:-15%;right:-10%}
+        .orb2{width:450px;height:450px;background:var(--amber);bottom:-15%;left:-10%}
+        
+        .wrap{position:relative;z-index:1;width:100%;max-width:430px;padding:20px;animation:up .35s ease}
+        .brand{text-align:center;margin-bottom:34px}
+        .logo-box{display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;background:var(--ink);border-radius:14px;font-family:'Syne',sans-serif;font-size:19px;font-weight:800;color:#fff;margin-bottom:12px}
+        .brand h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--ink);letter-spacing:-.4px}
+        .brand p{color:var(--ink3);font-size:13.5px;margin-top:3px}
+        
+        .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--border);border-radius:11px;padding:4px;margin-bottom:22px}
+        .tab{border:none;padding:10px 0;border-radius:8px;font-family:'Syne',sans-serif;font-size:13.5px;font-weight:700;cursor:pointer;transition:all .18s;background:transparent;color:var(--ink3)}
+        .tab.active{background:var(--card);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.09)}
+        .tab.ts.active{color:var(--blue)}
+        .tab.tf.active{color:var(--amber)}
+        
+        .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:28px;box-shadow:0 2px 20px rgba(0,0,0,.05)}
+        .card-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--ink);margin-bottom:4px}
+        .card-sub{font-size:13px;color:var(--ink3);margin-bottom:24px}
+        
+        .field{margin-bottom:15px}
+        .field label{display:block;font-size:11px;font-weight:600;letter-spacing:.45px;text-transform:uppercase;color:var(--ink2);margin-bottom:6px}
+        .field input{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:9px;font-family:'DM Sans',sans-serif;font-size:15px;color:var(--ink);background:var(--paper);outline:none;transition:border-color .18s}
+        .field input:focus{border-color:var(--blue);background:#fff}
+        
+        .btn{width:100%;padding:13px;border:none;border-radius:9px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;transition:all .18s;margin-top:6px}
+        .btn.bs{background:var(--blue);color:#fff}
+        .btn.bf{background:var(--amber);color:#fff}
+        
+        .err{display:none;margin-top:12px;padding:10px 14px;background:#fee2e2;color:#dc2626;border-radius:8px;font-size:13px;border:1px solid #fca5a5}
+        .err.show{display:block}
+        
+        @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+    </style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="wrap">
+    <div class="brand">
+        <div class="logo-box">AS</div>
+        <h1>AttendSync</h1>
+        <p>QR-Powered Attendance Management</p>
+    </div>
+
+    <div class="tabs">
+        <button id="tab-student" class="tab ts active" onclick="setRole('student')">🎓 Student</button>
+        <button id="tab-faculty" class="tab tf" onclick="setRole('faculty')">👨‍🏫 Faculty</button>
+    </div>
+
+    <div class="card">
+        <div class="card-title" id="ctitle">Student Login</div>
+        <div class="card-sub" id="csub">View your attendance records</div>
+        
+        <div class="field">
+            <label id="idlbl">Student ID</label>
+            <input id="uid" type="text" placeholder="e.g. 24P61A05D4" autocomplete="off">
+        </div>
+        
+        <div class="field">
+            <label>Password</label>
+            <input id="upw" type="password" placeholder="••••••••">
+        </div>
+
+        <button class="btn bs" id="lbtn" onclick="doLogin()">Login as Student</button>
+        <div class="err" id="err">Invalid credentials. Please try again.</div>
+    </div>
+</div>
+
+<script>
+    let currentRole = 'student';
+
+    function setRole(role) {
+        currentRole = role;
+        const isS = role === 'student';
+        
+        document.getElementById('tab-student').classList.toggle('active', isS);
+        document.getElementById('tab-faculty').classList.toggle('active', !isS);
+        
+        document.getElementById('ctitle').textContent = isS ? 'Student Login' : 'Faculty Login';
+        document.getElementById('csub').textContent = isS ? 'View your attendance records' : 'Manage and post attendance';
+        document.getElementById('idlbl').textContent = isS ? 'Student ID' : 'Faculty ID';
+        document.getElementById('uid').placeholder = isS ? 'e.g. 24P61A05D4' : 'e.g. F001';
+        
+        const btn = document.getElementById('lbtn');
+        btn.className = isS ? 'btn bs' : 'btn bf';
+        btn.textContent = isS ? 'Login as Student' : 'Login as Faculty';
+        
+        document.getElementById('err').classList.remove('show');
+    }
+
+    async function doLogin() {
+    const userId = document.getElementById('uid').value;
+    const password = document.getElementById('upw').value;
+    const errDiv = document.getElementById('err');
+
+    errDiv.classList.remove('show');
+    let currentHost = window.location.hostname;
+    if (!currentHost) {
+        currentHost = 'localhost';
+    }
+
+    try {
+        const response = await fetch(`http://${currentHost}:3000/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId, password })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            // --- ROLE VALIDATION LOGIC ---
+            // Check if the role from the database matches the tab selected
+            if (data.role !== currentRole) {
+                errDiv.textContent = `This ID belongs to a ${data.role}. Please use the ${data.role} tab.`;
+                errDiv.classList.add('show');
+                return; // Stop the login process
+            }
+
+            // If roles match, proceed as normal
+            localStorage.setItem('as_userId', userId);
+            localStorage.setItem('as_userName', data.name);
+            
+            if (data.role === 'faculty') {
+                window.location.href = 'faculty_hub.html';
+            } else {
+                window.location.href = 'student.html';
+            }
+        } else {
+            errDiv.textContent = "Invalid Credentials. Check ID/Password.";
+            errDiv.classList.add('show');
+        }
+    } catch (error) {
+        console.error("Connection Error:", error);
+        errDiv.textContent = "Server down. Check connection.";
+        errDiv.classList.add('show');
+    }
+}
+</script>
+</body>
+</html>
